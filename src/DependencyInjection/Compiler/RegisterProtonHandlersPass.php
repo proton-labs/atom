@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Atom\DependencyInjection\Compiler;
 
+use Atom\Command\RebuildProjectionsCommand;
 use Atom\DependencyInjection\AtomExtension;
+use Neutron\EventStore\EventStore;
+use Neutron\Projection\ProjectionManager;
+use Neutron\Projection\Projector;
 use Proton\Bus\AttributeBusRegistrar;
 use Proton\Bus\InMemoryEventBus;
+use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
@@ -28,22 +33,37 @@ final readonly class RegisterProtonHandlersPass implements CompilerPassInterface
             ...array_keys($container->findTaggedServiceIds(AtomExtension::TAG_EVENT_LISTENER)),
         ]);
 
-        if ($handlerIds === []) {
-            return;
+        if ($handlerIds !== []) {
+            $references = array_map(
+                static fn (string $id): Reference => new Reference($id),
+                array_values($handlerIds),
+            );
+
+            $container->register('atom.bus_registrar', AttributeBusRegistrar::class)
+                ->setPublic(true)
+                ->setArguments([
+                    new Reference('atom.command_bus.inner'),
+                    new Reference('atom.query_bus.inner'),
+                    new Reference(InMemoryEventBus::class),
+                ])
+                ->addMethodCall('register', $references);
         }
 
-        $references = array_map(
-            static fn (string $id): Reference => new Reference($id),
-            array_values($handlerIds),
-        );
+        if (interface_exists(EventStore::class)
+            && class_exists(ProjectionManager::class)
+            && $container->has(EventStore::class)
+        ) {
+            $container->register(ProjectionManager::class, ProjectionManager::class)
+                ->setArguments([new Reference(EventStore::class)]);
 
-        $container->register('atom.bus_registrar', AttributeBusRegistrar::class)
-            ->setPublic(true)
-            ->setArguments([
-                new Reference('atom.command_bus.inner'),
-                new Reference('atom.query_bus.inner'),
-                new Reference(InMemoryEventBus::class),
-            ])
-            ->addMethodCall('register', $references);
+            if (class_exists(\Symfony\Component\Console\Command\Command::class) && interface_exists(Projector::class)) {
+                $container->register(RebuildProjectionsCommand::class, RebuildProjectionsCommand::class)
+                    ->setArguments([
+                        new Reference(ProjectionManager::class),
+                        new TaggedIteratorArgument('atom.projector'),
+                    ])
+                    ->addTag('console.command');
+            }
+        }
     }
 }
