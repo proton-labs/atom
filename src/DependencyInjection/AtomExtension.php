@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Atom\DependencyInjection;
 
-use Atom\Command\RebuildProjectionsCommand;
-use Neutron\EventStore\EventStore;
-use Neutron\Projection\ProjectionManager;
 use Neutron\Projection\Projector;
 use Proton\Attribute\AsCommandHandler;
 use Proton\Attribute\AsEventListener;
@@ -21,8 +18,6 @@ use Proton\Middleware\MiddlewareCommandBus;
 use Proton\Middleware\MiddlewareQueryBus;
 use Proton\Query\QueryBus;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\Console\Command\Command as ConsoleCommand;
-use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
@@ -87,23 +82,9 @@ final class AtomExtension extends Extension
             },
         );
 
-        if (class_exists(ProjectionManager::class) && interface_exists(Projector::class)) {
+        if (interface_exists(Projector::class)) {
             $container->registerForAutoconfiguration(Projector::class)
                 ->addTag(self::TAG_PROJECTOR);
-
-            $container->register(ProjectionManager::class, ProjectionManager::class)
-                ->setArguments([new Reference(EventStore::class)])
-                ->setPublic(true);
-
-            if (class_exists(ConsoleCommand::class)) {
-                $container->register(RebuildProjectionsCommand::class, RebuildProjectionsCommand::class)
-                    ->setArguments([
-                        new Reference(ProjectionManager::class),
-                        new TaggedIteratorArgument(self::TAG_PROJECTOR),
-                    ])
-                    ->addTag('console.command')
-                    ->setPublic(true);
-            }
         }
     }
 }

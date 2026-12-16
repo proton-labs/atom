@@ -11,6 +11,7 @@ use Neutron\Projection\ProjectionManager;
 use Neutron\Projection\Projector;
 use Proton\Bus\AttributeBusRegistrar;
 use Proton\Bus\InMemoryEventBus;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -49,22 +50,28 @@ final readonly class RegisterProtonHandlersPass implements CompilerPassInterface
                 ->addMethodCall('register', $references);
         }
 
-        if (interface_exists(EventStore::class)
-            && class_exists(ProjectionManager::class)
-            && $container->has(EventStore::class)
+        if (!interface_exists(EventStore::class)
+            || !class_exists(ProjectionManager::class)
+            || !$container->has(EventStore::class)
         ) {
-            $container->register(ProjectionManager::class, ProjectionManager::class)
-                ->setArguments([new Reference(EventStore::class)]);
-
-            if (class_exists(\Symfony\Component\Console\Command\Command::class) && interface_exists(Projector::class)) {
-                $container->register(RebuildProjectionsCommand::class, RebuildProjectionsCommand::class)
-                    ->setArguments([
-                        new Reference(ProjectionManager::class),
-                        new TaggedIteratorArgument('atom.projector'),
-                    ])
-                    ->addTag('console.command')
-                    ->setPublic(true);
+            foreach ($container->findTaggedServiceIds(AtomExtension::TAG_PROJECTOR) as $id => $tags) {
+                $container->getDefinition($id)->clearTag(AtomExtension::TAG_PROJECTOR);
             }
+
+            return;
+        }
+
+        $container->register(ProjectionManager::class, ProjectionManager::class)
+            ->setArguments([new Reference(EventStore::class)]);
+
+        if (class_exists(Command::class) && interface_exists(Projector::class)) {
+            $container->register(RebuildProjectionsCommand::class, RebuildProjectionsCommand::class)
+                ->setArguments([
+                    new Reference(ProjectionManager::class),
+                    new TaggedIteratorArgument(AtomExtension::TAG_PROJECTOR),
+                ])
+                ->addTag('console.command')
+                ->setPublic(true);
         }
     }
 }
