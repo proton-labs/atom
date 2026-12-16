@@ -18,6 +18,7 @@ use Proton\Middleware\MiddlewareCommandBus;
 use Proton\Middleware\MiddlewareQueryBus;
 use Proton\Query\QueryBus;
 use Psr\Log\LoggerInterface;
+use Reflector;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
@@ -63,21 +64,21 @@ final class AtomExtension extends Extension
 
         $container->registerAttributeForAutoconfiguration(
             AsCommandHandler::class,
-            static function (ChildDefinition $definition): void {
+            static function (ChildDefinition $definition, AsCommandHandler $attribute, Reflector $reflector): void {
                 $definition->addTag(self::TAG_COMMAND_HANDLER);
             },
         );
 
         $container->registerAttributeForAutoconfiguration(
             AsQueryHandler::class,
-            static function (ChildDefinition $definition): void {
+            static function (ChildDefinition $definition, AsQueryHandler $attribute, Reflector $reflector): void {
                 $definition->addTag(self::TAG_QUERY_HANDLER);
             },
         );
 
         $container->registerAttributeForAutoconfiguration(
             AsEventListener::class,
-            static function (ChildDefinition $definition): void {
+            static function (ChildDefinition $definition, AsEventListener $attribute, Reflector $reflector): void {
                 $definition->addTag(self::TAG_EVENT_LISTENER);
             },
         );
