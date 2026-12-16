@@ -33,8 +33,8 @@ final class AtomBundleTest extends TestCase
         self::assertNotNull($extension);
         $extension->load([['logging_middleware' => false]], $container);
 
-        $container->register(SampleCommandHandler::class)->setAutoconfigured(true);
-        $container->register(SampleQueryHandler::class)->setAutoconfigured(true);
+        $container->register(SampleCommandHandler::class)->setAutowired(true)->setAutoconfigured(true);
+        $container->register(SampleQueryHandler::class)->setAutowired(true)->setAutoconfigured(true);
         $container->register(SampleProjector::class)->setAutoconfigured(true)->setPublic(true);
 
         $bundle->build($container);
