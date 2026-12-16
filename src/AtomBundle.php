@@ -16,4 +16,13 @@ final class AtomBundle extends Bundle
 
         $container->addCompilerPass(new RegisterProtonHandlersPass());
     }
+
+    public function boot(): void
+    {
+        parent::boot();
+
+        if ($this->container?->has('atom.bus_registrar') === true) {
+            $this->container->get('atom.bus_registrar');
+        }
+    }
 }

@@ -32,23 +32,18 @@ final readonly class RegisterProtonHandlersPass implements CompilerPassInterface
             return;
         }
 
-        $registrar = $container->register('atom.bus_registrar', AttributeBusRegistrar::class)
-            ->setArguments([
-                new Reference('atom.command_bus.inner'),
-                new Reference('atom.query_bus.inner'),
-                new Reference(InMemoryEventBus::class),
-            ]);
-
         $references = array_map(
             static fn (string $id): Reference => new Reference($id),
             array_values($handlerIds),
         );
 
-        $registrar->addMethodCall('register', $references);
-
-        // Wymuszenie wywołania registrara przy pierwszym pobraniu dowolnej szyny
-        foreach (['atom.command_bus.inner', 'atom.query_bus.inner', InMemoryEventBus::class] as $busId) {
-            $container->getDefinition($busId)->addMethodCall('__toString', [], true);
-        }
+        $container->register('atom.bus_registrar', AttributeBusRegistrar::class)
+            ->setPublic(true)
+            ->setArguments([
+                new Reference('atom.command_bus.inner'),
+                new Reference('atom.query_bus.inner'),
+                new Reference(InMemoryEventBus::class),
+            ])
+            ->addMethodCall('register', $references);
     }
 }
