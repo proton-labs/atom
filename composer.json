@@ -6,11 +6,11 @@
     "repositories": [
         {
             "type": "vcs",
-            "url": "git@github.com:proton-labs/proton.git"
+            "url": "https://github.com/proton-labs/proton.git"
         },
         {
             "type": "vcs",
-            "url": "git@github.com:proton-labs/neutron.git"
+            "url": "https://github.com/proton-labs/neutron.git"
         }
     ],
     "require": {
