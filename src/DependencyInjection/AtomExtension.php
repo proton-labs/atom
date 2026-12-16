@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Atom\DependencyInjection;
+
+use Proton\Attribute\AsCommandHandler;
+use Proton\Attribute\AsEventListener;
+use Proton\Attribute\AsQueryHandler;
+use Proton\Bus\InMemoryCommandBus;
+use Proton\Bus\InMemoryEventBus;
+use Proton\Bus\InMemoryQueryBus;
+use Proton\Command\CommandBus;
+use Proton\Event\EventBus;
+use Proton\Middleware\LoggingMiddleware;
+use Proton\Middleware\MiddlewareCommandBus;
+use Proton\Middleware\MiddlewareQueryBus;
+use Proton\Query\QueryBus;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\ChildDefinition;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Extension\Extension;
+use Symfony\Component\DependencyInjection\Reference;
+
+final class AtomExtension extends Extension
+{
+    public const string TAG_COMMAND_HANDLER = 'atom.command_handler';
+    public const string TAG_QUERY_HANDLER = 'atom.query_handler';
+    public const string TAG_EVENT_LISTENER = 'atom.event_listener';
+
+    public function load(array $configs, ContainerBuilder $container): void
+    {
+        /** @var array{logging_middleware: bool} $config */
+        $config = $this->processConfiguration(new Configuration(), $configs);
+
+        $container->register('atom.command_bus.inner', InMemoryCommandBus::class);
+        $container->register('atom.query_bus.inner', InMemoryQueryBus::class);
+        $container->register(InMemoryEventBus::class, InMemoryEventBus::class);
+        $container->setAlias(EventBus::class, InMemoryEventBus::class)->setPublic(true);
+
+        if ($config['logging_middleware'] && interface_exists(LoggerInterface::class) && $container->has('logger')) {
+            $loggerCallback = (new Definition('Closure'))
+                ->setFactory(['Closure', 'fromCallable'])
+                ->setArguments([[new Reference('logger'), 'info']]);
+
+            $container->register('atom.middleware.logging', LoggingMiddleware::class)
+                ->setArguments([$loggerCallback]);
+
+            $container->register(CommandBus::class, MiddlewareCommandBus::class)
+                ->setArguments([new Reference('atom.command_bus.inner'), new Reference('atom.middleware.logging')])
+                ->setPublic(true);
+
+            $container->register(QueryBus::class, MiddlewareQueryBus::class)
+                ->setArguments([new Reference('atom.query_bus.inner'), new Reference('atom.middleware.logging')])
+                ->setPublic(true);
+        } else {
+            $container->setAlias(CommandBus::class, 'atom.command_bus.inner')->setPublic(true);
+            $container->setAlias(QueryBus::class, 'atom.query_bus.inner')->setPublic(true);
+        }
+
+        $container->registerAttributeForAutoconfiguration(
+            AsCommandHandler::class,
+            static function (ChildDefinition $definition): void {
+                $definition->addTag(self::TAG_COMMAND_HANDLER);
+            },
+        );
+
+        $container->registerAttributeForAutoconfiguration(
+            AsQueryHandler::class,
+            static function (ChildDefinition $definition): void {
+                $definition->addTag(self::TAG_QUERY_HANDLER);
+            },
+        );
+
+        $container->registerAttributeForAutoconfiguration(
+            AsEventListener::class,
+            static function (ChildDefinition $definition): void {
+                $definition->addTag(self::TAG_EVENT_LISTENER);
+            },
+        );
+    }
+}
