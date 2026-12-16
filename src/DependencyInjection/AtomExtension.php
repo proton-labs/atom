@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Atom\DependencyInjection;
 
+use Atom\Command\RebuildProjectionsCommand;
+use Neutron\EventStore\EventStore;
+use Neutron\Projection\ProjectionManager;
+use Neutron\Projection\Projector;
 use Proton\Attribute\AsCommandHandler;
 use Proton\Attribute\AsEventListener;
 use Proton\Attribute\AsQueryHandler;
@@ -17,6 +21,8 @@ use Proton\Middleware\MiddlewareCommandBus;
 use Proton\Middleware\MiddlewareQueryBus;
 use Proton\Query\QueryBus;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Console\Command\Command as ConsoleCommand;
+use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
@@ -28,6 +34,7 @@ final class AtomExtension extends Extension
     public const string TAG_COMMAND_HANDLER = 'atom.command_handler';
     public const string TAG_QUERY_HANDLER = 'atom.query_handler';
     public const string TAG_EVENT_LISTENER = 'atom.event_listener';
+    public const string TAG_PROJECTOR = 'atom.projector';
 
     public function load(array $configs, ContainerBuilder $container): void
     {
@@ -79,5 +86,24 @@ final class AtomExtension extends Extension
                 $definition->addTag(self::TAG_EVENT_LISTENER);
             },
         );
+
+        if (class_exists(ProjectionManager::class) && interface_exists(Projector::class)) {
+            $container->registerForAutoconfiguration(Projector::class)
+                ->addTag(self::TAG_PROJECTOR);
+
+            $container->register(ProjectionManager::class, ProjectionManager::class)
+                ->setArguments([new Reference(EventStore::class)])
+                ->setPublic(true);
+
+            if (class_exists(ConsoleCommand::class)) {
+                $container->register(RebuildProjectionsCommand::class, RebuildProjectionsCommand::class)
+                    ->setArguments([
+                        new Reference(ProjectionManager::class),
+                        new TaggedIteratorArgument(self::TAG_PROJECTOR),
+                    ])
+                    ->addTag('console.command')
+                    ->setPublic(true);
+            }
+        }
     }
 }
