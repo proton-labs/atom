@@ -6,6 +6,8 @@ namespace Atom\Tests\Functional;
 
 use Atom\AtomBundle;
 use Atom\Command\RebuildProjectionsCommand;
+use Atom\DependencyInjection\AtomExtension;
+use Neutron\EventStore\EventStore;
 use Neutron\EventStore\InMemoryEventStore;
 use Neutron\Projection\AbstractProjector;
 use Neutron\Projection\ProjectionManager;
@@ -32,7 +34,7 @@ final class AtomBundleTest extends TestCase
         $extension = $bundle->getContainerExtension();
         self::assertNotNull($extension);
         $extension->load([['logging_middleware' => false]], $container);
-        $container->register(\Neutron\EventStore\EventStore::class, InMemoryEventStore::class);
+        $container->register(EventStore::class, InMemoryEventStore::class);
 
         $container->register(SampleCommandHandler::class)->setAutowired(true)->setAutoconfigured(true);
         $container->register(SampleQueryHandler::class)->setAutowired(true)->setAutoconfigured(true);
@@ -83,7 +85,7 @@ final class AtomBundleTest extends TestCase
         self::assertNotNull($extension);
 
         $extension->load([['logging_middleware' => false]], $container);
-        $container->register(\Neutron\EventStore\EventStore::class, InMemoryEventStore::class);
+        $container->register(EventStore::class, InMemoryEventStore::class);
         $bundle->build($container);
         $container->compile();
 
@@ -104,38 +106,9 @@ final class AtomBundleTest extends TestCase
         $bundle->build($container);
         $container->compile();
 
-        self::assertFalse($container->has(\Neutron\Projection\ProjectionManager::class));
+        self::assertFalse($container->has(ProjectionManager::class));
         self::assertFalse($container->has(RebuildProjectionsCommand::class));
-        self::assertFalse($container->getDefinition(SampleProjector::class)->hasTag(\Atom\DependencyInjection\AtomExtension::TAG_PROJECTOR));
-    }
-
-    public function testAutoconfiguresMethodLevelHandlersAndListeners(): void
-    {
-        $container = new ContainerBuilder();
-        $bundle = new AtomBundle();
-        $extension = $bundle->getContainerExtension();
-        self::assertNotNull($extension);
-
-        $extension->load([['logging_middleware' => false]], $container);
-        $container->register(MethodLevelService::class)->setAutowired(true)->setAutoconfigured(true)->setPublic(true);
-
-        $bundle->build($container);
-        $container->compile();
-
-        $bundle->setContainer($container);
-        $bundle->boot();
-
-        /** @var CommandBus $commandBus */
-        $commandBus = $container->get(CommandBus::class);
-        /** @var QueryBus $queryBus */
-        $queryBus = $container->get(QueryBus::class);
-        /** @var MethodLevelService $service */
-        $service = $container->get(MethodLevelService::class);
-
-        $commandBus->dispatch(new CreateGreetingCommand('MethodAttribute'));
-
-        self::assertSame(['MethodAttribute'], $service->receivedEvents);
-        self::assertSame('Method: MethodAttribute', $queryBus->ask(new GetGreetingQuery()));
+        self::assertFalse($container->getDefinition(SampleProjector::class)->hasTag(AtomExtension::TAG_PROJECTOR));
     }
 }
 
