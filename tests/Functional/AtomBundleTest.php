@@ -108,6 +108,35 @@ final class AtomBundleTest extends TestCase
         self::assertFalse($container->has(RebuildProjectionsCommand::class));
         self::assertFalse($container->getDefinition(SampleProjector::class)->hasTag(\Atom\DependencyInjection\AtomExtension::TAG_PROJECTOR));
     }
+
+    public function testAutoconfiguresMethodLevelHandlersAndListeners(): void
+    {
+        $container = new ContainerBuilder();
+        $bundle = new AtomBundle();
+        $extension = $bundle->getContainerExtension();
+        self::assertNotNull($extension);
+
+        $extension->load([['logging_middleware' => false]], $container);
+        $container->register(MethodLevelService::class)->setAutowired(true)->setAutoconfigured(true)->setPublic(true);
+
+        $bundle->build($container);
+        $container->compile();
+
+        $bundle->setContainer($container);
+        $bundle->boot();
+
+        /** @var CommandBus $commandBus */
+        $commandBus = $container->get(CommandBus::class);
+        /** @var QueryBus $queryBus */
+        $queryBus = $container->get(QueryBus::class);
+        /** @var MethodLevelService $service */
+        $service = $container->get(MethodLevelService::class);
+
+        $commandBus->dispatch(new CreateGreetingCommand('MethodAttribute'));
+
+        self::assertSame(['MethodAttribute'], $service->receivedEvents);
+        self::assertSame('Method: MethodAttribute', $queryBus->ask(new GetGreetingQuery()));
+    }
 }
 
 final readonly class CreateGreetingCommand implements Command
@@ -163,5 +192,33 @@ final class SampleProjector extends AbstractProjector
     protected function applyGreetingCreatedEvent(GreetingCreatedEvent $event): void
     {
         $this->greeted[] = $event->name;
+    }
+}
+
+final class MethodLevelService
+{
+    /** @var list<string> */
+    public array $receivedEvents = [];
+
+    public function __construct(private readonly EventBus $eventBus) {}
+
+    #[AsCommandHandler]
+    public function handleCommand(CreateGreetingCommand $command): void
+    {
+        $this->eventBus->publish(new GreetingCreatedEvent('m-1', $command->name));
+    }
+
+    #[AsQueryHandler]
+    public function handleQuery(GetGreetingQuery $query): string
+    {
+        $last = $this->receivedEvents !== [] ? $this->receivedEvents[array_key_last($this->receivedEvents)] : 'None';
+
+        return sprintf('Method: %s', $last);
+    }
+
+    #[AsEventListener]
+    public function onGreetingCreated(GreetingCreatedEvent $event): void
+    {
+        $this->receivedEvents[] = $event->name;
     }
 }
