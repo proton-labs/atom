@@ -90,6 +90,24 @@ final class AtomBundleTest extends TestCase
         self::assertTrue($container->has(RebuildProjectionsCommand::class));
         self::assertInstanceOf(RebuildProjectionsCommand::class, $container->get(RebuildProjectionsCommand::class));
     }
+
+    public function testCompilesCleanlyWhenNeutronIsInstalledWithoutEventStoreService(): void
+    {
+        $container = new ContainerBuilder();
+        $bundle = new AtomBundle();
+        $extension = $bundle->getContainerExtension();
+        self::assertNotNull($extension);
+
+        $extension->load([['logging_middleware' => false]], $container);
+        $container->register(SampleProjector::class)->setAutoconfigured(true)->setPublic(true);
+
+        $bundle->build($container);
+        $container->compile();
+
+        self::assertFalse($container->has(\Neutron\Projection\ProjectionManager::class));
+        self::assertFalse($container->has(RebuildProjectionsCommand::class));
+        self::assertFalse($container->getDefinition(SampleProjector::class)->hasTag(\Atom\DependencyInjection\AtomExtension::TAG_PROJECTOR));
+    }
 }
 
 final readonly class CreateGreetingCommand implements Command
