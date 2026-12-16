@@ -62,7 +62,8 @@ final readonly class RegisterProtonHandlersPass implements CompilerPassInterface
                         new Reference(ProjectionManager::class),
                         new TaggedIteratorArgument('atom.projector'),
                     ])
-                    ->addTag('console.command');
+                    ->addTag('console.command')
+                    ->setPublic(true);
             }
         }
     }
