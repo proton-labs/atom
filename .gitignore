@@ -1,0 +1,7 @@
+/.idea/
+/vendor/
+/composer.lock
+.phpunit.result.cache
+.phpstan.cache
+.deptrac.cache
+.DS_Store

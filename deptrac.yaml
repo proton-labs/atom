@@ -1,0 +1,53 @@
+deptrac:
+  paths:
+    - ./src
+
+  layers:
+    - name: Proton
+      collectors:
+        - type: classLike
+          value: ^Proton\\.*
+
+    - name: Neutron
+      collectors:
+        - type: classLike
+          value: ^Neutron\\.*
+
+    - name: Symfony
+      collectors:
+        - type: classLike
+          value: ^Symfony\\.*
+
+    - name: Psr
+      collectors:
+        - type: classLike
+          value: ^Psr\\.*
+
+    - name: Bundle
+      collectors:
+        - type: classLike
+          value: ^Atom\\AtomBundle$
+
+    - name: DependencyInjection
+      collectors:
+        - type: classLike
+          value: ^Atom\\DependencyInjection\\.*
+
+    - name: Command
+      collectors:
+        - type: classLike
+          value: ^Atom\\Command\\.*
+
+  ruleset:
+    Bundle:
+      - Symfony
+      - DependencyInjection
+    DependencyInjection:
+      - Symfony
+      - Proton
+      - Neutron
+      - Psr
+      - Command
+    Command:
+      - Symfony
+      - Neutron
