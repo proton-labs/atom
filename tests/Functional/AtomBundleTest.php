@@ -108,7 +108,7 @@ final readonly class SampleQueryHandler
 
     public function __invoke(GetGreetingQuery $query): string
     {
-        $last = $this->projector->greeted[array_key_last($this->projector->greeted)] ?? 'Guest';
+        $last = $this->projector->greeted !== [] ? $this->projector->greeted[array_key_last($this->projector->greeted)] : 'Guest';
 
         return sprintf('Hello, %s!', $last);
     }
