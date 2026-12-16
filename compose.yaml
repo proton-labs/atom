@@ -1,0 +1,15 @@
+services:
+  php:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - .:/app
+      - composer-cache:/tmp/composer
+      - ~/.ssh:/root/.ssh:ro
+    environment:
+      COMPOSER_CACHE_DIR: /tmp/composer
+    working_dir: /app
+
+volumes:
+  composer-cache:
